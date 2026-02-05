@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+.btn-primary {
+  @apply px-4 py-2 bg-gray-800 text-white rounded-md text-sm hover:bg-gray-700 transition;
+}
+
+.btn-outline {
+  @apply px-4 py-2 border rounded-md text-sm hover:bg-gray-100 transition;
+}
