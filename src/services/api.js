@@ -24,4 +24,13 @@ export const getUploadStatus = (projectId) =>
 export const getEstimate = (projectId) =>
   api.get(`projects/${projectId}/estimate/`)
 
+/* -------------------------
+   PDF DOWNLOAD
+------------------------- */
+export const downloadEstimatePDF = (projectId) => {
+  return api.get(`projects/${projectId}/estimate/download-pdf/`, {
+    responseType: 'blob', // Important for file download
+  })
+}
+
 export default api
