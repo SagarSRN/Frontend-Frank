@@ -1,26 +1,67 @@
 import React, { useState, useEffect } from "react"
-import { useParams, useNavigate } from "react-router-dom"
+import { useParams, useSearchParams } from "react-router-dom"
 import { downloadEstimatePDF } from "../services/api"
 
 const Estimate = () => {
-  const { projectId } = useParams()  // Get from URL if using route: /projects/:projectId/estimate
+  // Try to get projectId from multiple sources
+  const { projectId: routeProjectId } = useParams()
+  const [searchParams] = useSearchParams()
+  const queryProjectId = searchParams.get('projectId')
+  
+  // Use projectId from: 1) route params, 2) query string, 3) localStorage, 4) default to 2
+  const getProjectId = () => {
+    if (routeProjectId) return routeProjectId
+    if (queryProjectId) return queryProjectId
+    
+    // Try to get from localStorage (set during upload)
+    const storedProjectId = localStorage.getItem('currentProjectId')
+    if (storedProjectId) return storedProjectId
+    
+    return 2 // Fallback
+  }
+  
+  const projectId = getProjectId()
+  
   const [estimateData, setEstimateData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [downloading, setDownloading] = useState(false)
   const [downloadingExcel, setDownloadingExcel] = useState(false)
   const [selectedCategory, setSelectedCategory] = useState('All')
+  const [error, setError] = useState(null)
 
   useEffect(() => {
     fetchEstimateData()
   }, [projectId])
 
   const fetchEstimateData = async () => {
+    setLoading(true)
+    setError(null)
+    
     try {
-      const response = await fetch(`http://127.0.0.1:8000/api/projects/${projectId || 2}/estimate-detailed/`)
+      console.log(`Fetching estimate for Project ID: ${projectId}`)
+      
+      // Add cache-busting timestamp
+      const timestamp = new Date().getTime()
+      const response = await fetch(
+        `http://127.0.0.1:8000/api/projects/${projectId}/estimate-detailed/?_t=${timestamp}`,
+        {
+          headers: {
+            'Cache-Control': 'no-cache',
+            'Pragma': 'no-cache'
+          }
+        }
+      )
+      
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+      }
+      
       const data = await response.json()
+      console.log('Estimate data received:', data)
       setEstimateData(data)
     } catch (error) {
       console.error("Error fetching estimate:", error)
+      setError(error.message)
     } finally {
       setLoading(false)
     }
@@ -29,13 +70,13 @@ const Estimate = () => {
   const handleDownloadPDF = async () => {
     try {
       setDownloading(true)
-      const response = await downloadEstimatePDF(projectId || 2)
+      const response = await downloadEstimatePDF(projectId)
       
       const blob = new Blob([response.data], { type: 'application/pdf' })
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `estimate_${estimateData?.project?.name || 'project'}.pdf`
+      link.download = `estimate_${estimateData?.project?.name || `project_${projectId}`}.pdf`
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
@@ -51,15 +92,16 @@ const Estimate = () => {
   const handleDownloadExcel = async () => {
     try {
       setDownloadingExcel(true)
+      const timestamp = new Date().getTime()
       const response = await fetch(
-        `http://127.0.0.1:8000/api/projects/${projectId || 2}/estimate/download-excel/`
+        `http://127.0.0.1:8000/api/projects/${projectId}/estimate/download-excel/?_t=${timestamp}`
       )
       
       const blob = await response.blob()
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `estimate_${estimateData?.project?.name || 'project'}.xlsx`
+      link.download = `estimate_${estimateData?.project?.name || `project_${projectId}`}.xlsx`
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
@@ -72,18 +114,51 @@ const Estimate = () => {
     }
   }
 
+  const handleRefresh = () => {
+    fetchEstimateData()
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-lg">Loading estimate...</div>
+        <div className="text-center">
+          <div className="text-lg font-semibold">Loading estimate...</div>
+          <div className="text-sm text-gray-500 mt-2">Project ID: {projectId}</div>
+        </div>
       </div>
     )
   }
 
-  if (!estimateData) {
+  if (error) {
+    return (
+      <div className="p-6">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+          <h3 className="text-red-800 font-semibold">Error Loading Estimate</h3>
+          <p className="text-red-600 mt-2">{error}</p>
+          <button 
+            onClick={handleRefresh}
+            className="mt-4 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
+          >
+            Try Again
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (!estimateData || !estimateData.line_items || estimateData.line_items.length === 0) {
     return (
       <div className="p-6 text-center">
-        <p className="text-red-600">No estimate found. Please upload a DXF file first.</p>
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6">
+          <p className="text-yellow-800 font-semibold">No estimate found for Project {projectId}</p>
+          <p className="text-yellow-600 mt-2">Please upload a DXF file first.</p>
+          <button 
+            onClick={handleRefresh}
+            className="mt-4 px-4 py-2 bg-yellow-600 text-white rounded hover:bg-yellow-700"
+          >
+            Refresh
+          </button>
+        </div>
       </div>
     )
   }
@@ -105,9 +180,16 @@ const Estimate = () => {
             Project Estimate
           </h1>
           <p className="text-gray-600">{estimateData.project.name}</p>
+          <p className="text-sm text-gray-500">Project ID: {projectId}</p>
         </div>
 
         <div className="flex gap-3">
+          <button 
+            onClick={handleRefresh}
+            className="px-4 py-2 text-sm border rounded-md hover:bg-gray-100"
+          >
+            🔄 Refresh
+          </button>
           <button 
             onClick={handleDownloadExcel}
             disabled={downloadingExcel}
@@ -127,8 +209,8 @@ const Estimate = () => {
 
       {/* Category Filter */}
       <div className="bg-white border rounded-lg shadow-sm p-4">
-        <div className="flex gap-2">
-          <span className="font-medium text-gray-700">Filter by Category:</span>
+        <div className="flex gap-2 flex-wrap">
+          <span className="font-medium text-gray-700 mr-2">Filter by Category:</span>
           {categories.map(cat => (
             <button
               key={cat}
@@ -146,14 +228,16 @@ const Estimate = () => {
       </div>
 
       {/* Category Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {Object.entries(estimateData.summary.category_wise).map(([category, cost]) => (
-          <div key={category} className="bg-white border rounded-lg shadow-sm p-4">
-            <p className="text-sm text-gray-600">{category}</p>
-            <p className="text-xl font-bold text-gray-800">₹ {cost.toLocaleString()}</p>
-          </div>
-        ))}
-      </div>
+      {estimateData.summary?.category_wise && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {Object.entries(estimateData.summary.category_wise).map(([category, cost]) => (
+            <div key={category} className="bg-white border rounded-lg shadow-sm p-4">
+              <p className="text-sm text-gray-600">{category}</p>
+              <p className="text-xl font-bold text-gray-800">₹ {cost.toLocaleString()}</p>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Estimate Table */}
       <div className="bg-white border rounded-lg shadow-sm overflow-hidden">
@@ -237,27 +321,29 @@ const Estimate = () => {
       </div>
 
       {/* Materials Summary */}
-      <div className="bg-white border rounded-lg shadow-sm p-6">
-        <h3 className="text-lg font-semibold mb-4">Materials Required</h3>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div>
-            <p className="text-sm text-gray-600">Floor Tiles</p>
-            <p className="text-lg font-bold">{estimateData.materials.tiles_sqm} sqm</p>
-          </div>
-          <div>
-            <p className="text-sm text-gray-600">Paint Area</p>
-            <p className="text-lg font-bold">{estimateData.materials.paint_sqm} sqm</p>
-          </div>
-          <div>
-            <p className="text-sm text-gray-600">Cement</p>
-            <p className="text-lg font-bold">{estimateData.materials.cement_bags} bags</p>
-          </div>
-          <div>
-            <p className="text-sm text-gray-600">Sand</p>
-            <p className="text-lg font-bold">{estimateData.materials.sand_tons} tons</p>
+      {estimateData.materials && (
+        <div className="bg-white border rounded-lg shadow-sm p-6">
+          <h3 className="text-lg font-semibold mb-4">Materials Required</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <p className="text-sm text-gray-600">Floor Tiles</p>
+              <p className="text-lg font-bold">{estimateData.materials.tiles_sqm} sqm</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Paint Area</p>
+              <p className="text-lg font-bold">{estimateData.materials.paint_sqm} sqm</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Cement</p>
+              <p className="text-lg font-bold">{estimateData.materials.cement_bags} bags</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Sand</p>
+              <p className="text-lg font-bold">{estimateData.materials.sand_tons} tons</p>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }
