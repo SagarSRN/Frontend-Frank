@@ -15,17 +15,17 @@ const RetailUpload = () => {
   const [dragActive, setDragActive] = useState(false);
 
   useEffect(() => {
+    const fetchProject = async () => {
+      try {
+        const data = await getProject(id);
+        setProject(data);
+      } catch (error) {
+        console.error('Error fetching project:', error);
+      }
+    };
+
     fetchProject();
   }, [id]);
-
-  const fetchProject = async () => {
-    try {
-      const data = await getProject(id);
-      setProject(data);
-    } catch (error) {
-      console.error('Error fetching project:', error);
-    }
-  };
 
   const handleDrag = (e) => {
     e.preventDefault();
@@ -67,7 +67,6 @@ const RetailUpload = () => {
     try {
       await uploadDXF(id, file, scale);
       
-      // Poll for upload status
       const pollInterval = setInterval(async () => {
         try {
           const status = await checkUploadStatus(id);
@@ -82,7 +81,6 @@ const RetailUpload = () => {
         }
       }, 2000);
 
-      // Timeout after 60 seconds
       setTimeout(() => {
         clearInterval(pollInterval);
         if (processing) {
@@ -116,7 +114,6 @@ const RetailUpload = () => {
       </div>
 
       <div className="bg-white rounded-lg shadow-lg p-8">
-        {/* Upload Area */}
         <div
           onDragEnter={handleDrag}
           onDragLeave={handleDrag}
@@ -172,7 +169,6 @@ const RetailUpload = () => {
           )}
         </div>
 
-        {/* Scale Selection */}
         <div className="mt-8">
           <label className="block text-sm font-medium text-gray-700 mb-3">
             Drawing Scale
@@ -198,7 +194,6 @@ const RetailUpload = () => {
           </div>
         </div>
 
-        {/* Upload Button */}
         <div className="mt-8">
           <button
             onClick={handleUpload}

@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Store, Calendar, ArrowRight } from 'lucide-react';
@@ -10,6 +9,7 @@ const RetailProjects = () => {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [newProject, setNewProject] = useState({ name: '', description: '' });
+  const [error, setError] = useState('');
 
   useEffect(() => {
     fetchProjects();
@@ -28,15 +28,20 @@ const RetailProjects = () => {
 
   const handleCreate = async () => {
     if (!newProject.name.trim()) {
-      alert('Please enter a project name');
+      setError('Please enter a project name');
       return;
     }
 
+    setError('');
+
     try {
       const created = await createRetailProject({
-        ...newProject,
+        name: newProject.name.trim(),
+        description: newProject.description.trim(),
         project_type: 'RETAIL'
       });
+      
+      console.log('Project created:', created);
       
       setShowModal(false);
       setNewProject({ name: '', description: '' });
@@ -45,7 +50,14 @@ const RetailProjects = () => {
       navigate(`/retail/projects/${created.id}/upload`);
     } catch (error) {
       console.error('Error creating project:', error);
-      alert('Failed to create project');
+      console.error('Error response:', error.response?.data);
+      
+      const errorMsg = error.response?.data?.detail 
+        || error.response?.data?.name?.[0]
+        || error.response?.data?.project_type?.[0]
+        || 'Failed to create project. Please try again.';
+      
+      setError(errorMsg);
     }
   };
 
@@ -59,7 +71,6 @@ const RetailProjects = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Header */}
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
           <Store className="w-8 h-8 text-purple-600" />
@@ -70,7 +81,6 @@ const RetailProjects = () => {
         </p>
       </div>
 
-      {/* Create Button */}
       <div className="mb-6">
         <button
           onClick={() => setShowModal(true)}
@@ -81,7 +91,6 @@ const RetailProjects = () => {
         </button>
       </div>
 
-      {/* Projects Grid */}
       {projects.length === 0 ? (
         <div className="bg-white rounded-lg shadow p-12 text-center">
           <Store className="w-16 h-16 text-gray-400 mx-auto mb-4" />
@@ -138,11 +147,16 @@ const RetailProjects = () => {
         </div>
       )}
 
-      {/* Create Project Modal */}
       {showModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-lg max-w-md w-full p-6">
             <h2 className="text-2xl font-bold mb-4">Create Retail Project</h2>
+            
+            {error && (
+              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                {error}
+              </div>
+            )}
             
             <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -151,7 +165,10 @@ const RetailProjects = () => {
               <input
                 type="text"
                 value={newProject.name}
-                onChange={(e) => setNewProject({ ...newProject, name: e.target.value })}
+                onChange={(e) => {
+                  setNewProject({ ...newProject, name: e.target.value });
+                  setError('');
+                }}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 placeholder="e.g., D&G Gondola Display"
                 autoFocus
@@ -176,6 +193,7 @@ const RetailProjects = () => {
                 onClick={() => {
                   setShowModal(false);
                   setNewProject({ name: '', description: '' });
+                  setError('');
                 }}
                 className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
               >

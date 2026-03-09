@@ -1,128 +1,52 @@
-import axios from 'axios';
+import React from 'react';
+import { Routes, Route } from 'react-router-dom';
 
-const API_BASE_URL = 'http://localhost:8000/api';
+// Import pages - MAKE SURE THESE FILES EXIST!
+// If any of these imports fail, comment them out temporarily
 
-// Projects
-export const getRetailProjects = async () => {
-  const response = await axios.get(`${API_BASE_URL}/projects/`, {
-    params: { project_type: 'RETAIL' }
-  });
-  return response.data;
-};
+// Landing page
+import Home from '../pages/Home';
 
-export const getProject = async (id) => {
-  const response = await axios.get(`${API_BASE_URL}/projects/${id}/`);
-  return response.data;
-};
+// Residential pages (existing)
+import Dashboard from '../pages/Dashboard';
+import Projects from '../pages/Projects';
+import UploadPlan from '../pages/UploadPlan';
+import Estimate from '../pages/Estimate';
+import Reports from '../pages/Reports';
+import ProjectSummary from '../pages/ProjectSummary';
 
-export const createRetailProject = async (data) => {
-  const response = await axios.post(`${API_BASE_URL}/projects/`, {
-    ...data,
-    project_type: 'RETAIL'
-  });
-  return response.data;
-};
+// Retail pages (new)
+import RetailProjects from '../pages/retail/RetailProjects';
+import RetailUpload from '../pages/retail/RetailUpload';
+import RetailSummary from '../pages/retail/RetailSummary';
 
-// Upload
-export const uploadDXF = async (projectId, file, scale = 'mm') => {
-  const formData = new FormData();
-  formData.append('file', file);
-  formData.append('project_id', projectId);
-  formData.append('scale', scale);
-  formData.append('file_type', 'dxf');
-
-  const response = await axios.post(`${API_BASE_URL}/uploads/`, formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  });
-  return response.data;
-};
-
-export const checkUploadStatus = async (projectId) => {
-  const response = await axios.get(`${API_BASE_URL}/projects/${projectId}/upload-status/`);
-  return response.data;
-};
-
-// Materials
-export const getCategories = async () => {
-  const response = await axios.get(`${API_BASE_URL}/retail/categories/`);
-  return response.data;
-};
-
-export const getMaterials = async (categoryId = null) => {
-  const params = categoryId ? { category: categoryId } : {};
-  const response = await axios.get(`${API_BASE_URL}/retail/materials/`, { params });
-  return response.data;
-};
-
-// Components
-export const getComponents = async (projectId) => {
-  const response = await axios.get(`${API_BASE_URL}/retail/components/`, {
-    params: { project: projectId }
-  });
-  return response.data;
-};
-
-// Estimates
-export const getRetailEstimate = async (projectId) => {
-  const response = await axios.get(`${API_BASE_URL}/retail/estimates/`, {
-    params: { project_id: projectId }
-  });
-  return response.data.length > 0 ? response.data[0] : null;
-};
-
-export const getEstimateByCategory = async (estimateId) => {
-  const response = await axios.get(
-    `${API_BASE_URL}/retail/estimates/${estimateId}/by_category/`
+const AppRoutes = () => {
+  return (
+    <Routes>
+      {/* Landing Page */}
+      <Route path="/" element={<Home />} />
+      
+      {/* Residential Routes */}
+      <Route path="/residential/dashboard" element={<Dashboard />} />
+      <Route path="/residential/projects" element={<Projects />} />
+      <Route path="/residential/projects/:id/summary" element={<ProjectSummary />} />
+      <Route path="/residential/upload-plan" element={<UploadPlan />} />
+      <Route path="/residential/estimate" element={<Estimate />} />
+      <Route path="/residential/reports" element={<Reports />} />
+      
+      {/* Retail Routes */}
+      <Route path="/retail/projects" element={<RetailProjects />} />
+      <Route path="/retail/projects/:id/upload" element={<RetailUpload />} />
+      <Route path="/retail/projects/:id/summary" element={<RetailSummary />} />
+      
+      {/* Legacy Routes (backward compatibility) */}
+      <Route path="/projects" element={<Projects />} />
+      <Route path="/projects/:id/summary" element={<ProjectSummary />} />
+      <Route path="/upload-plan" element={<UploadPlan />} />
+      <Route path="/estimate" element={<Estimate />} />
+      <Route path="/reports" element={<Reports />} />
+    </Routes>
   );
-  return response.data;
 };
 
-// Export
-export const downloadPDF = async (estimateId) => {
-  const response = await axios.get(
-    `${API_BASE_URL}/retail/estimates/${estimateId}/download_pdf/`,
-    { responseType: 'blob' }
-  );
-  
-  // Create download link
-  const url = window.URL.createObjectURL(new Blob([response.data]));
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', `estimate_${estimateId}.pdf`);
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-};
-
-export const downloadExcel = async (estimateId) => {
-  const response = await axios.get(
-    `${API_BASE_URL}/retail/estimates/${estimateId}/download_excel/`,
-    { responseType: 'blob' }
-  );
-  
-  // Create download link
-  const url = window.URL.createObjectURL(new Blob([response.data]));
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', `estimate_${estimateId}.xlsx`);
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-};
-
-export default {
-  getRetailProjects,
-  getProject,
-  createRetailProject,
-  uploadDXF,
-  checkUploadStatus,
-  getCategories,
-  getMaterials,
-  getComponents,
-  getRetailEstimate,
-  getEstimateByCategory,
-  downloadPDF,
-  downloadExcel,
-};
+export default AppRoutes;
